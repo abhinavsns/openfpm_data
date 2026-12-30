@@ -8,7 +8,7 @@
 
 // read the compressed values in a kernel
 template<typename vector_out>
-__global__ void nvfp4_sum_components(openfpm::nvfp4_gpu_ker v, vector_out out)
+__global__ void nvfp4_sum_components(openfpm::nvfp4_gpu_ker<> v, vector_out out)
 {
 	int p = threadIdx.x + blockIdx.x * blockDim.x;
 
@@ -24,25 +24,31 @@ BOOST_AUTO_TEST_SUITE( nvfp4_gpu_tests )
 
 BOOST_AUTO_TEST_CASE( nvfp4_scale_layout )
 {
-	// values from the cuBLAS manual: 128 x 4 tiles, offset = (outer % 32) * 16 + (outer / 32) * 4 + inner
-	openfpm::nvfp4_gpu_ker k(nullptr,nullptr,256,300,256,1.0f,true);
+	typedef openfpm::nvfp4_tiled tiled;
+	typedef openfpm::nvfp4_compact compact;
+	const size_t ld = 256;
 
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(0,0),0);
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(15,0),0);
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(16,0),1);
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(0,1),16);
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(0,32),4);
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(63,127),31*16 + 3*4 + 3);
+	// values from the cuBLAS manual: 128 x 4 tiles, offset = (outer % 32) * 16 + (outer / 32) * 4 + inner
+	BOOST_REQUIRE_EQUAL(tiled::offset(0,0,ld),0);
+	BOOST_REQUIRE_EQUAL(tiled::offset(15,0,ld),0);
+	BOOST_REQUIRE_EQUAL(tiled::offset(16,0,ld),1);
+	BOOST_REQUIRE_EQUAL(tiled::offset(0,1,ld),16);
+	BOOST_REQUIRE_EQUAL(tiled::offset(0,32,ld),4);
+	BOOST_REQUIRE_EQUAL(tiled::offset(63,127,ld),31*16 + 3*4 + 3);
 
 	// next tile along inner, and along outer (16 scales per row)
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(64,0),512);
-	BOOST_REQUIRE_EQUAL(k.scaleOffset(0,128),16*128);
+	BOOST_REQUIRE_EQUAL(tiled::offset(64,0,ld),512);
+	BOOST_REQUIRE_EQUAL(tiled::offset(0,128,ld),16*128);
+
+	BOOST_REQUIRE_EQUAL(compact::offset(31,2,ld),1 + 2*16);
+	BOOST_REQUIRE_EQUAL(compact::size(ld,300),300*16);
 
 	// every block has its own scale
-	std::vector<int> used(3*128*16,0);
+	std::vector<int> used(tiled::size(ld,300),0);
+	BOOST_REQUIRE_EQUAL(used.size(),3*128*16);
 	for (size_t j = 0 ; j < 300 ; j++)
 	{
-		for (size_t i = 0 ; i < 256 ; i += 16)	{used.at(k.scaleOffset(i,j))++;}
+		for (size_t i = 0 ; i < 256 ; i += 16)	{used.at(tiled::offset(i,j,ld))++;}
 	}
 	BOOST_REQUIRE_EQUAL(*std::max_element(used.begin(),used.end()),1);
 }
@@ -126,34 +132,38 @@ BOOST_AUTO_TEST_CASE( nvfp4_exact_values )
 
 	// all the values of E2M1, they must survive without error
 	const float val[8] = {0.0f,0.5f,1.0f,1.5f,2.0f,3.0f,4.0f,6.0f};
-	const size_t inner = 48, outer = 130;
+	const size_t n = 6240;
 
 	openfpm::vector_gpu<aggregate<float>> v, r;
-	v.resize(inner*outer);
-	for (size_t i = 0 ; i < v.size() ; i++)
-	{
-		size_t e = i % inner;
-		v.template get<0>(i) = ((e % 16) < 8)?val[e % 8]:-val[e % 8];
-		// the last column is zero
-		if (i / inner == outer - 1)	{v.template get<0>(i) = 0.0f;}
-	}
+	v.resize(n);
+	r.resize(n);
+	for (size_t i = 0 ; i < n ; i++)	{v.template get<0>(i) = ((i % 16) < 8)?val[i % 8]:-val[i % 8];}
 	v.template hostToDevice<0>();
 
 	openfpm::nvfp4_gpu c;
-	c.encodeMatrix<0>(v,inner,outer,gpuContext);
-	c.decodeMatrix<0>(r);
+	c.encode<0>(v,n,gpuContext);
+	c.decode<0>(r);
 	r.template deviceToHost<0>();
 
-	for (size_t i = 0 ; i < v.size() ; i++)
+	for (size_t i = 0 ; i < n ; i++)
 	{BOOST_REQUIRE_SMALL(r.template get<0>(i) - v.template get<0>(i),1e-5f);}
 
 	// all zero
 	v.template fill<0>(0);
 	v.template hostToDevice<0>();
-	c.encodeMatrix<0>(v,inner,outer,gpuContext);
-	c.decodeMatrix<0>(r);
+	c.encode<0>(v,n,gpuContext);
+	c.decode<0>(r);
 	r.template deviceToHost<0>();
-	for (size_t i = 0 ; i < v.size() ; i++)	{BOOST_REQUIRE_EQUAL(r.template get<0>(i),0.0f);}
+	for (size_t i = 0 ; i < n ; i++)	{BOOST_REQUIRE_EQUAL(r.template get<0>(i),0.0f);}
+
+	// not a number, and a destination that does not match
+	v.template get<0>(77) = std::numeric_limits<float>::quiet_NaN();
+	v.template hostToDevice<0>();
+	BOOST_REQUIRE_THROW(c.encode<0>(v,n,gpuContext),std::runtime_error);
+
+	openfpm::vector_gpu<aggregate<float>> small;
+	small.resize(n-1);
+	BOOST_REQUIRE_THROW(c.decode<0>(small),std::runtime_error);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

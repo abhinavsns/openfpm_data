@@ -472,6 +472,7 @@ install(FILES Vector/cuda/map_vector_cuda_ker.cuh
         Vector/cuda/map_vector_std_cuda.hpp
         Vector/cuda/map_vector_sparse_cuda_ker.cuh
         Vector/cuda/map_vector_sparse_cuda_kernels.cuh
+        Vector/cuda/gpu_block_access.hpp
         Vector/cuda/nvfp4_gpu.hpp
         DESTINATION openfpm_data/include/Vector/cuda/
 	COMPONENT OpenFPM)
