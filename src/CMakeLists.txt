@@ -26,6 +26,7 @@ if (NOT CUDA_ON_BACKEND STREQUAL "NONE")
             Vector/vector_gpu_unit_tests.cu
             Grid/cuda/cuda_grid_gpu_tests.cu
             Vector/cuda/map_vector_cuda_funcs_tests.cu
+            Vector/cuda/nvfp4_gpu_unit_tests.cu
             NN/CellList/tests/CellList_gpu_test.cu
 	    util/cuda/scan_sort_cuda_unit_tests.cu
             Grid/cuda/cuda_grid_unit_tests_func.cu
@@ -94,8 +95,6 @@ else()
 
 endif()
 
-set_property(TARGET mem_map PROPERTY CUDA_ARCHITECTURES 60 75)
-
 if (CUDA_FOUND)
 
 	target_include_directories(mem_map PUBLIC ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
@@ -103,8 +102,6 @@ if (CUDA_FOUND)
 	add_executable(isolation isolation.cu)
 
 	add_dependencies(isolation ofpmmemory)
-
-	set_property(TARGET isolation PROPERTY CUDA_ARCHITECTURES OFF)
 
 endif()
 
@@ -155,8 +152,8 @@ ENDIF()
 
 if (CUDA_FOUND)
     if (CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
-    	target_compile_options(mem_map PUBLIC $<$<COMPILE_LANGUAGE:CUDA>: ${WARNING_SUPPRESSION_AND_OPTION_NVCC} -use_fast_math -gencode arch=compute_61,code=compute_61 -g -lineinfo >)
-    	target_compile_options(isolation PUBLIC $<$<COMPILE_LANGUAGE:CUDA>: ${WARNING_SUPPRESSION_AND_OPTION_NVCC} -use_fast_math -gencode arch=compute_61,code=compute_61 -g -lineinfo >)
+    	target_compile_options(mem_map PUBLIC $<$<COMPILE_LANGUAGE:CUDA>: ${WARNING_SUPPRESSION_AND_OPTION_NVCC} -use_fast_math -g -lineinfo >)
+    	target_compile_options(isolation PUBLIC $<$<COMPILE_LANGUAGE:CUDA>: ${WARNING_SUPPRESSION_AND_OPTION_NVCC} -use_fast_math -g -lineinfo >)
     else()
 	target_compile_options(mem_map PUBLIC $<$<COMPILE_LANGUAGE:CUDA>: -D__NVCC__ -D__CUDACC_VER_MAJOR__=${CUDA_VERSION_MAJOR} -D__CUDACC_VER_MINOR__=${CUDA_VERSION_MINOR} -D__CUDACC_VER_BUILD__=0 >)
         target_compile_options(isolation PUBLIC $<$<COMPILE_LANGUAGE:CUDA>: -D__NVCC__ -D__CUDACC_VER_MAJOR__=${CUDA_VERSION_MAJOR} -D__CUDACC_VER_MINOR__=${CUDA_VERSION_MINOR} -D__CUDACC_VER_BUILD__=0 >)
@@ -475,6 +472,7 @@ install(FILES Vector/cuda/map_vector_cuda_ker.cuh
         Vector/cuda/map_vector_std_cuda.hpp
         Vector/cuda/map_vector_sparse_cuda_ker.cuh
         Vector/cuda/map_vector_sparse_cuda_kernels.cuh
+        Vector/cuda/nvfp4_gpu.hpp
         DESTINATION openfpm_data/include/Vector/cuda/
 	COMPONENT OpenFPM)
 

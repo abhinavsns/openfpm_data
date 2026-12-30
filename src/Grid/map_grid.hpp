@@ -441,13 +441,13 @@ struct deconstruct_impl
 
 		typedef typename boost::mpl::at<typename T_type::type,T>::type type_prp;
 
-		typedef typename toKernel_transform<layout_base,typename mem_r_type::value_type>::type kernel_type;
+		typedef typename toKernel_transform<layout_base,typename mem_r_value_type<mem_r_type>::type>::type kernel_type;
 
-		typedef boost::mpl::int_<(is_vector<typename mem_r_type::value_type>::value ||
-								  is_vector_dist<typename mem_r_type::value_type>::value ||
-								  is_gpu_celllist<typename mem_r_type::value_type>::value) + 2*std::is_array<type_prp>::value + std::rank<type_prp>::value> crh_cond;
+		typedef boost::mpl::int_<(is_vector<typename mem_r_value_type<mem_r_type>::type>::value ||
+								  is_vector_dist<typename mem_r_value_type<mem_r_type>::type>::value ||
+								  is_gpu_celllist<typename mem_r_value_type<mem_r_type>::type>::value) + 2*std::is_array<type_prp>::value + std::rank<type_prp>::value> crh_cond;
 
-		call_recursive_destructor_if_vector<typename mem_r_type::value_type,
+		call_recursive_destructor_if_vector<typename mem_r_value_type<mem_r_type>::type,
 											 kernel_type,
 											 type_prp,
 											 layout_base,

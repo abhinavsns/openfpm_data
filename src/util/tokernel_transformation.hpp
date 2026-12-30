@@ -10,6 +10,19 @@
 
 #include "data_type/aggregate.hpp"
 
+/*! \brief Get the value_type of a memory representation (mem_r of memory_c)
+ *
+ * Use this instead of "typename mem_r_type::value_type" when mem_r_type is a decltype of a
+ * dependent expression: nvcc 12.4 replaces that expression with an unrelated type (bool) in the
+ * host code, so nested vectors are not recognized and are copied to the device unconverted.
+ *
+ */
+template<typename mem_r_type>
+struct mem_r_value_type
+{
+	typedef typename mem_r_type::value_type type;
+};
+
 /*! \brief this class is a functor for "for_each" algorithm
  *
  * This class is a functor for "for_each" algorithm. For each
